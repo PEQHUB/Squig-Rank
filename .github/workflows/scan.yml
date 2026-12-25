@@ -18,6 +18,10 @@ permissions:
   contents: write
   actions: write
 
+concurrency:
+  group: squig-scan
+  cancel-in-progress: false
+
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -65,19 +69,12 @@ jobs:
       - name: Publish orphan data-live branch (zero main history bloat)
         if: steps.changes.outputs.changed == 'true'
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          TMP=$(mktemp -d)
-          mkdir -p "$TMP/public"
-          cp -a public/data "$TMP/public/data"
-          cp -a public/cache "$TMP/public/cache"
-          git -C "$TMP" init -b data-live
-          git -C "$TMP" config user.email "github-actions[bot]@users.noreply.github.com"
-          git -C "$TMP" config user.name "github-actions[bot]"
-          git -C "$TMP" add -A
-          git -C "$TMP" commit -m "Update scan snapshot"
-          git -C "$TMP" remote add origin "$(git remote get-url origin)"
-          git -C "$TMP" push --force origin data-live:data-live
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/data-live.index"
+          git add -f public/data public/cache
+          commit=$(git commit-tree "$(git write-tree)" -m "Update scan snapshot")
+          git push --force origin "$commit:refs/heads/data-live"
 
       - name: Trigger deploy
         if: steps.changes.outputs.changed == 'true'
