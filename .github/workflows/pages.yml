@@ -14,8 +14,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout source (shallow)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Overlay latest data-live snapshot
+        run: |
+          if git ls-remote --exit-code --heads origin data-live >/dev/null 2>&1; then
+            git fetch --depth=1 origin data-live
+            git checkout FETCH_HEAD -- public/data public/cache
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
